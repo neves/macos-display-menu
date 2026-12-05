@@ -1,6 +1,6 @@
 cask "display-menu" do
-  version "0.0.1"
-  sha256 :no_check
+  version "0.0.2"
+  sha256 "4e69e628d29c6a103838b44f083d2f5f941892e3bbe9f6bbe487154a32768049"
 
   url "https://github.com/neves/macos-display-menu/releases/download/v#{version}/DisplayMenu-#{version}-macos-arm64.zip"
   name "DisplayMenu"
