@@ -1,0 +1,50 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - VERSION
+      - Resources/Info.plist
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build DisplayMenu.app
+        run: ./build.sh
+
+      - name: Verify code signature
+        run: codesign --verify --verbose=2 build/DisplayMenu.app
+
+      - name: Package release archive
+        run: |
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent DisplayMenu.app "DisplayMenu-${{ steps.version.outputs.version }}.zip"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: DisplayMenu ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: build/DisplayMenu-${{ steps.version.outputs.version }}.zip
