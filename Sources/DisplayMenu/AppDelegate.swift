@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
@@ -30,6 +31,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 hoverCloseWorkItem?.cancel()
             }
         }
+    }
+
+    private var isOpenAtLoginEnabled: Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
+    private func setOpenAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            displayManager.lastError = "Open at login failed: \(error.localizedDescription)"
+        }
+        menuViewController?.setOpenAtLogin(isOpenAtLoginEnabled)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -69,8 +87,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         menuViewController = DisplayMenuViewController(
             displayManager: displayManager,
             openOnHover: openOnHover,
+            openAtLogin: isOpenAtLoginEnabled,
             onToggleOpenOnHover: { [weak self] enabled in
                 self?.openOnHover = enabled
+            },
+            onToggleOpenAtLogin: { [weak self] enabled in
+                self?.setOpenAtLogin(enabled)
             },
             onSelectPreset: { [weak self] preset in
                 self?.displayManager.selectPreset(preset)
@@ -132,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func showPopover() {
         guard let button = statusItem.button, !popover.isShown else { return }
         displayManager.refresh()
+        menuViewController.setOpenAtLogin(isOpenAtLoginEnabled)
         menuViewController.reloadUI()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }

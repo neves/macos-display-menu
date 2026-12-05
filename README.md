@@ -9,6 +9,13 @@ A lightweight native macOS menu bar app that displays the five built-in display 
 - **Native System Settings presets**: Lists the five built-in Retina display sizes (ordered from **More Space** to **Larger Text** with **Default** marked).
 - **Instant switching**: Applies resolution changes via `CoreGraphics` (`CGConfigureDisplayWithDisplayMode`).
 
+## Install
+
+```sh
+brew tap neves/macos-display-menu https://github.com/neves/macos-display-menu
+brew install --cask --no-quarantine display-menu
+```
+
 ## Requirements
 
 - macOS 14.0+

@@ -5,7 +5,9 @@ import Combine
 final class DisplayMenuViewController: NSViewController {
     private let displayManager: DisplayManager
     private var openOnHover: Bool
+    private var openAtLogin: Bool
     private let onToggleOpenOnHover: (Bool) -> Void
+    private let onToggleOpenAtLogin: (Bool) -> Void
     private let onSelectPreset: (DisplayPreset) -> Void
     private let onQuit: () -> Void
 
@@ -16,18 +18,23 @@ final class DisplayMenuViewController: NSViewController {
     private let headerIconView = NSImageView()
     private let presetsStack = NSStackView()
     private let errorLabel = NSTextField(labelWithString: "")
-    private let hoverCheckbox = NSButton(checkboxWithTitle: "Open on hover", target: nil, action: nil)
+    private let hoverSwitch = NSSwitch()
+    private let loginSwitch = NSSwitch()
 
     init(
         displayManager: DisplayManager,
         openOnHover: Bool,
+        openAtLogin: Bool,
         onToggleOpenOnHover: @escaping (Bool) -> Void,
+        onToggleOpenAtLogin: @escaping (Bool) -> Void,
         onSelectPreset: @escaping (DisplayPreset) -> Void,
         onQuit: @escaping () -> Void
     ) {
         self.displayManager = displayManager
         self.openOnHover = openOnHover
+        self.openAtLogin = openAtLogin
         self.onToggleOpenOnHover = onToggleOpenOnHover
+        self.onToggleOpenAtLogin = onToggleOpenAtLogin
         self.onSelectPreset = onSelectPreset
         self.onQuit = onQuit
         super.init(nibName: nil, bundle: nil)
@@ -56,7 +63,26 @@ final class DisplayMenuViewController: NSViewController {
             mainStack.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12)
         ])
 
-        // Header
+        // Presets container (shown first)
+        presetsStack.orientation = .vertical
+        presetsStack.alignment = .leading
+        presetsStack.spacing = 4
+        presetsStack.translatesAutoresizingMaskIntoConstraints = false
+        mainStack.addArrangedSubview(presetsStack)
+        presetsStack.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
+
+        // Error label
+        errorLabel.font = .systemFont(ofSize: 11)
+        errorLabel.textColor = .systemRed
+        errorLabel.maximumNumberOfLines = 0
+        errorLabel.isHidden = true
+        mainStack.addArrangedSubview(errorLabel)
+
+        let topDivider = makeDivider()
+        mainStack.addArrangedSubview(topDivider)
+        topDivider.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
+
+        // Current display info
         let headerStack = NSStackView()
         headerStack.orientation = .horizontal
         headerStack.alignment = .centerY
@@ -79,56 +105,60 @@ final class DisplayMenuViewController: NSViewController {
 
         headerStack.addArrangedSubview(headerIconView)
         headerStack.addArrangedSubview(headerTextStack)
-        mainStack.addArrangedSubview(headerStack)
 
-        let topDivider = makeDivider()
-        mainStack.addArrangedSubview(topDivider)
-        topDivider.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
-
-        // Presets container
-        presetsStack.orientation = .vertical
-        presetsStack.alignment = .leading
-        presetsStack.spacing = 4
-        presetsStack.translatesAutoresizingMaskIntoConstraints = false
-        mainStack.addArrangedSubview(presetsStack)
-        presetsStack.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
-
-        // Error label
-        errorLabel.font = .systemFont(ofSize: 11)
-        errorLabel.textColor = .systemRed
-        errorLabel.maximumNumberOfLines = 0
-        errorLabel.isHidden = true
-        mainStack.addArrangedSubview(errorLabel)
+        let headerContainer = NSView()
+        headerContainer.translatesAutoresizingMaskIntoConstraints = false
+        headerStack.translatesAutoresizingMaskIntoConstraints = false
+        headerContainer.addSubview(headerStack)
+        NSLayoutConstraint.activate([
+            headerStack.topAnchor.constraint(equalTo: headerContainer.topAnchor),
+            headerStack.bottomAnchor.constraint(equalTo: headerContainer.bottomAnchor),
+            headerStack.leadingAnchor.constraint(equalTo: headerContainer.leadingAnchor, constant: 8),
+            headerStack.trailingAnchor.constraint(lessThanOrEqualTo: headerContainer.trailingAnchor, constant: -8)
+        ])
+        mainStack.addArrangedSubview(headerContainer)
+        headerContainer.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
 
         let bottomDivider = makeDivider()
         mainStack.addArrangedSubview(bottomDivider)
         bottomDivider.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
 
-        // Footer
-        let footerStack = NSStackView()
-        footerStack.orientation = .horizontal
-        footerStack.alignment = .centerY
-        footerStack.distribution = .fill
-        footerStack.translatesAutoresizingMaskIntoConstraints = false
+        // Toggles
+        hoverSwitch.controlSize = .small
+        hoverSwitch.focusRingType = .none
+        hoverSwitch.state = openOnHover ? .on : .off
+        hoverSwitch.target = self
+        hoverSwitch.action = #selector(hoverSwitchChanged(_:))
 
-        hoverCheckbox.font = .systemFont(ofSize: 11)
-        hoverCheckbox.state = openOnHover ? .on : .off
-        hoverCheckbox.target = self
-        hoverCheckbox.action = #selector(hoverCheckboxChanged(_:))
+        loginSwitch.controlSize = .small
+        loginSwitch.focusRingType = .none
+        loginSwitch.state = openAtLogin ? .on : .off
+        loginSwitch.target = self
+        loginSwitch.action = #selector(loginSwitchChanged(_:))
 
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let hoverRow = makeToggleRow(title: "Open on hover", control: hoverSwitch)
+        let loginRow = makeToggleRow(title: "Open at login", control: loginSwitch)
 
-        let quitButton = NSButton(title: "Quit", target: self, action: #selector(quitClicked))
-        quitButton.isBordered = false
-        quitButton.font = .systemFont(ofSize: 11, weight: .medium)
-        quitButton.contentTintColor = .secondaryLabelColor
+        let togglesStack = NSStackView(views: [hoverRow, loginRow])
+        togglesStack.orientation = .vertical
+        togglesStack.alignment = .leading
+        togglesStack.spacing = 6
+        togglesStack.translatesAutoresizingMaskIntoConstraints = false
+        mainStack.addArrangedSubview(togglesStack)
+        togglesStack.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
+        hoverRow.widthAnchor.constraint(equalTo: togglesStack.widthAnchor).isActive = true
+        loginRow.widthAnchor.constraint(equalTo: togglesStack.widthAnchor).isActive = true
 
-        footerStack.addArrangedSubview(hoverCheckbox)
-        footerStack.addArrangedSubview(spacer)
-        footerStack.addArrangedSubview(quitButton)
-        mainStack.addArrangedSubview(footerStack)
-        footerStack.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
+        let quitDivider = makeDivider()
+        mainStack.addArrangedSubview(quitDivider)
+        quitDivider.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
+
+        // Quit (last item)
+        let quitRow = ActionRowView(title: "Quit Display Menu") { [weak self] in
+            self?.onQuit()
+        }
+        mainStack.addArrangedSubview(quitRow)
+        quitRow.widthAnchor.constraint(equalTo: mainStack.widthAnchor).isActive = true
     }
 
     override func viewDidLoad() {
@@ -139,7 +169,12 @@ final class DisplayMenuViewController: NSViewController {
 
     func setOpenOnHover(_ enabled: Bool) {
         openOnHover = enabled
-        hoverCheckbox.state = enabled ? .on : .off
+        hoverSwitch.state = enabled ? .on : .off
+    }
+
+    func setOpenAtLogin(_ enabled: Bool) {
+        openAtLogin = enabled
+        loginSwitch.state = enabled ? .on : .off
     }
 
     private func bindDisplayManager() {
@@ -177,12 +212,10 @@ final class DisplayMenuViewController: NSViewController {
             emptyLabel.textColor = .secondaryLabelColor
             presetsStack.addArrangedSubview(emptyLabel)
         } else {
-            for (index, preset) in presets.enumerated() {
+            for preset in presets {
                 let isSelected = preset.id == displayManager.currentResolutionID
                 let row = PresetRowView(
                     preset: preset,
-                    index: index,
-                    total: presets.count,
                     isSelected: isSelected
                 ) { [weak self] chosen in
                     self?.onSelectPreset(chosen)
@@ -210,14 +243,119 @@ final class DisplayMenuViewController: NSViewController {
         return box
     }
 
-    @objc private func hoverCheckboxChanged(_ sender: NSButton) {
+    private func makeToggleRow(title: String, control: NSSwitch) -> NSView {
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .labelColor
+        label.setContentHuggingPriority(.required, for: .horizontal)
+
+        control.setContentHuggingPriority(.required, for: .horizontal)
+        control.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let row = NSStackView(views: [label, spacer, control])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.translatesAutoresizingMaskIntoConstraints = false
+
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: container.topAnchor, constant: 1),
+            row.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -1),
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 8),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -8)
+        ])
+        return container
+    }
+
+    @objc private func hoverSwitchChanged(_ sender: NSSwitch) {
         let enabled = sender.state == .on
         openOnHover = enabled
         onToggleOpenOnHover(enabled)
     }
 
-    @objc private func quitClicked() {
-        onQuit()
+    @objc private func loginSwitchChanged(_ sender: NSSwitch) {
+        let enabled = sender.state == .on
+        openAtLogin = enabled
+        onToggleOpenAtLogin(enabled)
+    }
+
+}
+
+@MainActor
+private final class ActionRowView: NSView {
+    private let onClick: () -> Void
+    private var isHovered = false {
+        didSet { updateBackground() }
+    }
+    private var trackingArea: NSTrackingArea?
+
+    init(title: String, onClick: @escaping () -> Void) {
+        self.onClick = onClick
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = 7
+
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .secondaryLabelColor
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 5),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -5),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8)
+        ])
+
+        updateBackground()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if bounds.contains(point) {
+            onClick()
+        }
+    }
+
+    private func updateBackground() {
+        layer?.backgroundColor = isHovered
+            ? NSColor.labelColor.withAlphaComponent(0.08).cgColor
+            : NSColor.clear.cgColor
     }
 }
 
@@ -234,8 +372,6 @@ private final class PresetRowView: NSView {
 
     init(
         preset: DisplayPreset,
-        index: Int,
-        total: Int,
         isSelected: Bool,
         onClick: @escaping (DisplayPreset) -> Void
     ) {
@@ -247,7 +383,7 @@ private final class PresetRowView: NSView {
         wantsLayer = true
         layer?.cornerRadius = 7
 
-        setupContent(index: index, total: total)
+        setupContent()
         updateBackground()
     }
 
@@ -256,7 +392,7 @@ private final class PresetRowView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private func setupContent(index: Int, total: Int) {
+    private func setupContent() {
         let rowStack = NSStackView()
         rowStack.orientation = .horizontal
         rowStack.alignment = .centerY
@@ -269,36 +405,6 @@ private final class PresetRowView: NSView {
             rowStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
             rowStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             rowStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8)
-        ])
-
-        // Size badge ("A" scaling from larger to smaller)
-        let badge = NSView()
-        badge.wantsLayer = true
-        badge.layer?.cornerRadius = 5
-        badge.layer?.backgroundColor = (
-            isSelected
-                ? NSColor.controlAccentColor.withAlphaComponent(0.20)
-                : NSColor.secondaryLabelColor.withAlphaComponent(0.12)
-        ).cgColor
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            badge.widthAnchor.constraint(equalToConstant: 28),
-            badge.heightAnchor.constraint(equalToConstant: 24)
-        ])
-
-        let maxSize: CGFloat = 15
-        let minSize: CGFloat = 9
-        let step = total > 1 ? CGFloat(index) / CGFloat(total - 1) : 0.5
-        let fontSize = minSize + step * (maxSize - minSize)
-
-        let glyphLabel = NSTextField(labelWithString: "A")
-        glyphLabel.font = .systemFont(ofSize: fontSize, weight: .semibold)
-        glyphLabel.textColor = isSelected ? .controlAccentColor : .labelColor
-        glyphLabel.translatesAutoresizingMaskIntoConstraints = false
-        badge.addSubview(glyphLabel)
-        NSLayoutConstraint.activate([
-            glyphLabel.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
-            glyphLabel.centerYAnchor.constraint(equalTo: badge.centerYAnchor)
         ])
 
         let titleLabel = NSTextField(labelWithString: preset.resolutionText)
@@ -317,7 +423,6 @@ private final class PresetRowView: NSView {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        rowStack.addArrangedSubview(badge)
         rowStack.addArrangedSubview(textStack)
         rowStack.addArrangedSubview(spacer)
 

@@ -11,6 +11,7 @@ Native macOS menu bar utility built with Swift Package Manager (`Package.swift`)
 - `Sources/DisplayMenu/DisplayManager.swift`: Queries `CGDisplayCopyAllDisplayModes`, filters to the five built-in Retina scaling presets matching System Settings > Displays, and applies changes via `CGConfigureDisplayWithDisplayMode(..., .permanently)`.
 - `Sources/DisplayMenu/DisplayMenuViewController.swift`: Pure AppKit popover UI (`NSStackView`, hover-highlighted `PresetRowView` rows, `Open on hover` toggle, `Quit` button).
 - `Resources/Info.plist` & `VERSION`: App metadata (`LSUIElement = true`) and semantic version (`0.0.1`).
+- `Casks/display-menu.rb`: Homebrew Cask definition (updated automatically by `.github/workflows/release.yml` on release).
 - `build.sh`: Builds release binary (`swift build -c release --disable-sandbox`), assembles `build/DisplayMenu.app`, injects `VERSION` into `Info.plist`, and ad-hoc signs with `codesign`.
 
 ## Build & Verification
